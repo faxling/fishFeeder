@@ -1,68 +1,74 @@
 #include "Stepper.h"
+#include "OneShot.h"
 
 Stepper s = Stepper(2048, 8, 10, 9, 11);
-volatile int doOffset = 0;
-volatile int doStep = 0;
+
+enum STATE { AUTOINIT,
+             MANSETT_INIT,
+             MANSETT_INTERVALL,
+             MANSETT_INTERVALL_DO,
+             MANSETT_OFFSET,
+             MANSETT_OFFSET_DO,
+             FEEDING };
+
+volatile STATE eSTATE = AUTOINIT;
 volatile unsigned long nIntervalDays = 1;
 volatile unsigned long nOffsetHours = 0;
 volatile unsigned long nSecCounter = 0;
-unsigned long nStartCount = 300;
-unsigned long nStartCount2 = 0;
-volatile unsigned long nLastValCount = 0;
-volatile unsigned long nFlashCount = 1;
-volatile unsigned long nSecADay;
-
-void runStep0() {
+volatile unsigned int nLastValCount = 0;
+volatile int nFlashGreen = 0;
+volatile int nFlashBlue = 0;
+volatile int nFlashGreenCountx2 = 0;
+volatile int nFlashBlueCountx2 = 0;
+const unsigned int FLASH_TIME_MS = 500;
+const unsigned int FAST_FLASH_TIME_MS = 200;
+unsigned long nSecADay;
+int doStep = 0;
+void whiteButton() {
   int nLRD = digitalRead(2);
-  if (nSecCounter > 20)
-    doOffset = 0;
-
-
   if ((nLRD == LOW) && (nLastValCount > 25)) {
     nLastValCount = 0;
-
-    if (doOffset == 1) {
-      nStartCount = 20;
-      nSecCounter = 0;
-      digitalWrite(6, HIGH);
-      ++nOffsetHours;
-      Serial.println(nOffsetHours);
-      return;
-    }
-
-
-    nStartCount2 = 20;
-    digitalWrite(5, HIGH);
-
-    if (nSecCounter > 5 && nIntervalDays >= 1) {
-      nSecCounter = 0;
-      nOffsetHours = 0;
-      nIntervalDays = 1;
-    } else {
-      nSecCounter = 0;
-      ++nIntervalDays;
-    }
-    Serial.println(nIntervalDays);
+    switch (eSTATE) {
+      case AUTOINIT:
+        digitalWrite(6, LOW);
+      case FEEDING:
+      case MANSETT_INIT:
+        nIntervalDays = 1;
+        nOffsetHours = 0;
+        nSecCounter = 0;
+        nFlashGreen = 1;
+        eSTATE = MANSETT_INTERVALL;
+        Serial.print("INIT 1 0");
+        break;
+      case MANSETT_INTERVALL:
+        nSecCounter = 0;
+        ++nIntervalDays;
+        Serial.print("Interval ");
+        Serial.println(nIntervalDays);
+        nFlashGreen = 1;
+        break;
+      case MANSETT_OFFSET:
+        nSecCounter = 0;
+        ++nOffsetHours;
+        Serial.print("Offset ");
+        Serial.println(nOffsetHours);
+        nFlashBlue = 1;
+        break;
+    };
   }
 }
 
-void runStep1() {
-  if (digitalRead(3) == HIGH)
+void yellowButton() {
+  if (digitalRead(3) == HIGH) {
     doStep = 0;
-  else
+    digitalWrite(7, LOW);
+  } else
     doStep = 1;
 }
 
 ISR(TIMER1_OVF_vect) {
   TCNT1 = 3036;  // Timer Preloading
   ++nSecCounter;
-
-  if (nSecCounter == 5) {
-    if (doOffset == 1)
-      nFlashCount = nOffsetHours;
-    else
-      nFlashCount = nIntervalDays;
-  }
 }
 
 // 1 sec 3 036
@@ -79,8 +85,8 @@ void setup() {
   pinMode(6, OUTPUT);  // Blå diod
   pinMode(7, OUTPUT);  // Röd diod (
 
-  attachInterrupt(digitalPinToInterrupt(2), runStep0, CHANGE);
-  attachInterrupt(digitalPinToInterrupt(3), runStep1, CHANGE);
+  attachInterrupt(digitalPinToInterrupt(2), whiteButton, CHANGE);
+  attachInterrupt(digitalPinToInterrupt(3), yellowButton, CHANGE);
 
   //  attachInterrupt(digitalPinToInterrupt(3), runStep0, HIGH);
   TCCR1A = 0;           // Init Timer1
@@ -98,68 +104,98 @@ void setup() {
 void loop() {
   // put your main code here, to run repeatedly:
 
-  if (nStartCount == 1)
-    digitalWrite(6, LOW);
-
-  if (nStartCount > 0) {
-    --nStartCount;
-    delay(10);
-    return;
-  }
-
-  if (nStartCount2 == 1)
-    digitalWrite(5, LOW);
-
-  if (nStartCount2 > 0)
-    --nStartCount2;
-
-  if (nFlashCount > 0) {
-    int nPin = 5;
-    if (doOffset == 1)
-      nPin = 6;
-
-    int n = digitalRead(nPin);
-    digitalWrite(nPin, !n);
-    if (n == 1)
-      --nFlashCount;
-    delay(300);
-
-
-    if (nFlashCount == 0) {
-      if (doOffset == 1) {
-        Serial.println("Set Offset");
-        Serial.println(nOffsetHours);
-      }
-      if (doOffset == 0) {
-        Serial.println("Set Intervall");
-        Serial.println(nIntervalDays);
-      }
-      if (doOffset == 1) {
-        if (nOffsetHours > 0) {
-          nSecCounter = (unsigned long)3600 * (unsigned long)(24 - nOffsetHours);
-          nOffsetHours = 0;
-        }
-      }
-      if (doOffset == 0)
-        doOffset = 1;
-      else
-        doOffset = 0;
-    }
-
-    return;
-  }
-
   if (doStep == 1) {
     digitalWrite(7, HIGH);
     s.step(1);
-  } else if (nSecCounter > (nSecADay * nIntervalDays)) {
-    nSecCounter = 0;
-    digitalWrite(7, HIGH);
-    Serial.println("Feed");
-    s.step(256);
-  } else {
-    digitalWrite(7, LOW);
-    ++nLastValCount;
-    delay(10);
+    return;
   }
+
+  if (nFlashGreen) {
+    nFlashGreen = 0;
+    digitalWrite(5, HIGH);
+    delay(FAST_FLASH_TIME_MS);
+    digitalWrite(5, LOW);
+    return;
+  }
+
+  if (nFlashBlue) {
+    nFlashBlue = 0;
+    digitalWrite(6, HIGH);
+    delay(FAST_FLASH_TIME_MS);
+    digitalWrite(6, LOW);
+    return;
+  }
+
+  if (nFlashGreenCountx2 > 0) {
+    --nFlashGreenCountx2;
+    delay(FLASH_TIME_MS);
+    digitalWrite(5, nFlashGreenCountx2 % 2);
+    return;
+  }
+
+  if (nFlashBlueCountx2 > 0) {
+    --nFlashBlueCountx2;
+    delay(FLASH_TIME_MS);
+    digitalWrite(6, nFlashBlueCountx2 % 2);
+    return;
+  }
+
+  switch (eSTATE) {
+
+    case AUTOINIT:
+      if (nSecCounter > 5) {
+        digitalWrite(6, LOW);
+        eSTATE = FEEDING;
+        nSecCounter = 0;
+        Serial.println("Default FEED offset 0 intervall 1 day");
+      }
+      break;
+
+    case FEEDING:
+
+      if (nSecCounter >= (nSecADay * nIntervalDays)) {
+        nSecCounter = 0;
+        digitalWrite(7, HIGH);
+        Serial.println("Feed");
+        s.step(256);
+        digitalWrite(7, LOW);
+      }
+
+      break;
+    case MANSETT_INTERVALL:
+      if (nSecCounter > 3) {
+        nFlashGreenCountx2 = nIntervalDays * 2;
+        eSTATE = MANSETT_INTERVALL_DO;
+        Serial.print("Set Interval ");
+        Serial.println(nIntervalDays);
+      }
+
+      break;
+    case MANSETT_INTERVALL_DO:
+      nSecCounter = 0;
+      eSTATE = MANSETT_OFFSET;
+      break;
+
+    case MANSETT_OFFSET:
+      if (nSecCounter > 3) {
+        nFlashBlueCountx2 = nOffsetHours * 2;
+        eSTATE = MANSETT_OFFSET_DO;
+      }
+      break;
+
+    case MANSETT_OFFSET_DO:
+      Serial.print("Set Offset ");
+      Serial.println(nOffsetHours);
+      nSecCounter = (24 * nIntervalDays - nOffsetHours) * 3600;
+      
+      if (nSecCounter <= 0)
+        nSecCounter = nSecADay * nIntervalDays;
+
+      eSTATE = FEEDING;
+      break;
+  }
+
+  delay(10);
+
+  ++nLastValCount;
 }
