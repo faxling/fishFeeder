@@ -1,5 +1,4 @@
 #include "Stepper.h"
-#include "OneShot.h"
 
 Stepper s = Stepper(2048, 8, 10, 9, 11);
 
@@ -18,6 +17,7 @@ volatile unsigned long nSecCounter = 0;
 volatile unsigned int nLastValCount = 0;
 volatile int nFlashGreen = 0;
 volatile int nFlashBlue = 0;
+volatile int nFlashRed = 0;
 volatile int nFlashGreenCountx2 = 0;
 volatile int nFlashBlueCountx2 = 0;
 const unsigned int FLASH_TIME_MS = 500;
@@ -25,6 +25,7 @@ const unsigned int FAST_FLASH_TIME_MS = 200;
 unsigned long nSecADay;
 int doStep = 0;
 void whiteButton() {
+
   int nLRD = digitalRead(2);
   if ((nLRD == LOW) && (nLastValCount > 25)) {
     nLastValCount = 0;
@@ -59,6 +60,9 @@ void whiteButton() {
 }
 
 void yellowButton() {
+  if (eSTATE != FEEDING)
+    return;
+
   if (digitalRead(3) == HIGH) {
     doStep = 0;
     digitalWrite(7, LOW);
@@ -126,6 +130,15 @@ void loop() {
     return;
   }
 
+  if (nFlashRed) {
+    nFlashRed = 0;
+    delay(FLASH_TIME_MS);
+    digitalWrite(7, HIGH);
+    delay(FAST_FLASH_TIME_MS);
+    digitalWrite(7, LOW);
+    return;
+  }
+
   if (nFlashGreenCountx2 > 0) {
     --nFlashGreenCountx2;
     delay(FLASH_TIME_MS);
@@ -146,6 +159,7 @@ void loop() {
       if (nSecCounter > 5) {
         digitalWrite(6, LOW);
         eSTATE = FEEDING;
+        nFlashRed = 1;
         nSecCounter = 0;
         Serial.println("Default FEED offset 0 intervall 1 day");
       }
@@ -186,12 +200,14 @@ void loop() {
     case MANSETT_OFFSET_DO:
       Serial.print("Set Offset ");
       Serial.println(nOffsetHours);
-      nSecCounter = (24 * nIntervalDays - nOffsetHours) * 3600;
-      
-      if (nSecCounter <= 0)
-        nSecCounter = nSecADay * nIntervalDays;
+      if (nOffsetHours > 0) {
+        nSecCounter = (24 * nIntervalDays - nOffsetHours) * 3600;
 
+        if (nSecCounter <= 0)
+          nSecCounter = nSecADay * nIntervalDays;
+      }
       eSTATE = FEEDING;
+      nFlashRed = 1;
       break;
   }
 
