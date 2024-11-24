@@ -1,0 +1,2 @@
+#define SECRET_OPTIONAL_PASS "SNYTEN11"
+#define SECRET_SSID "Gronling2"

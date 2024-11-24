@@ -1,4 +1,6 @@
 #include "Stepper.h"
+#include <Arduino.h>
+
 
 Stepper s = Stepper(2048, 8, 10, 9, 11);
 
@@ -70,16 +72,19 @@ void yellowButton() {
     doStep = 1;
 }
 
+/*
 ISR(TIMER1_OVF_vect) {
   TCNT1 = 3036;  // Timer Preloading
   ++nSecCounter;
 }
+*/
 
 // 1 sec 3 036
 void setup() {
   // The prescaler is a 3-bit value stored in the three least significant bits of the Timer/Counter register
   Serial.begin(9600);
-  nSecADay = (unsigned long)24 * (unsigned long)3600;
+  // 5 is drift for the device
+  nSecADay = (unsigned long)24 * (unsigned long)(3600 + 5);
 
   pinMode(3, INPUT_PULLUP);  // tryckknapp framkörning till 'Startläge'
   pinMode(2, INPUT_PULLUP);  // Nollställa timer
