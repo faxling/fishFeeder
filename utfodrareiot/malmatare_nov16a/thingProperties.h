@@ -8,14 +8,18 @@ const char PASS[]     = "SNYTEN11";    // Network password (use for WPA, or use 
 
 void onDoFeedChange();
 void onFeedCountChange();
+void onTempVarChange();
 void doThisOnConnect();
 
 
 bool doFeed;
 int feedCount;
+float tempVar;
+String timeSincePuck;
 
 void initProperties(){
-
+  ArduinoCloud.addProperty(timeSincePuck, READ, ON_CHANGE);
+  ArduinoCloud.addProperty(tempVar, READ, ON_CHANGE, onTempVarChange);
   ArduinoCloud.addProperty(doFeed, READWRITE, ON_CHANGE, onDoFeedChange);
   ArduinoCloud.addProperty(feedCount, READWRITE, ON_CHANGE, onFeedCountChange);
 }
