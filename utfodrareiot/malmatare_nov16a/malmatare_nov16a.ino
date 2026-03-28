@@ -2,7 +2,7 @@
 #include "arduino_secrets.h"
 #include "Stepper.h"
 #include "thingProperties.h"
-
+#include <ArduinoJson.h>
 float Vin = 3.3;    // [V]
 float Rt = 10000;   // Resistor t [ohm]
 float R0 = 10000;   // value of rct in T0 [ohm]
@@ -19,6 +19,9 @@ float Rinf = 0.0;   // initial parameters [ohm]
 float TempK = 0.0;  // variable output
 float TempC = 0.0;  // variable output
 int last_sec = 0;
+float phRead = 0.0;  // variable output
+
+
 unsigned long nFeedSec = 0;
 Stepper s = Stepper(2048, 8, 10, 9, 11);
 
@@ -27,7 +30,7 @@ const int cseconds_in_hour = 3600;
 const int cseconds_in_minute = 60;
 const int cseconds = 1;
 
-
+const float calibration_value = 21.34;
 
 
 
@@ -39,10 +42,21 @@ void yellowButton() {
 }
 
 void setup() {
+
+  const char* json = "{\"sensor\":\"gps\",\"time\":1351824120,\"data\":[48.756080,2.302038]}";
+
+  JsonDocument doc;
+  deserializeJson(doc, json);
+
+  const char* sensor = doc["sensor"];
+  long time = doc["time"];
+  double latitude = doc["data"][0];
+  double longitude = doc["data"][1];
+
   Serial.println("Setup");
   // Initialize serial and wait for port to open:
   Serial.begin(9600);
-
+  pinMode(PIN_A2, INPUT);
   pinMode(PIN_A1, INPUT);
   Serial.println("Init");
   beta = (log(RT1 / RT2)) / ((1 / T2) - (1 / T1));
@@ -87,7 +101,7 @@ void loop() {
 
   int input_seconds = millis() / 1000;
 
-  if ((input_seconds % 10) == 0 && input_seconds != last_sec) {
+  if ((input_seconds % 2) == 0 && input_seconds != last_sec) {
     last_sec = input_seconds;
     input_seconds -= nFeedSec;
     float sensorValue = (float)analogRead(PIN_A1);
@@ -99,7 +113,7 @@ void loop() {
     char buff[100];
     sprintf(buff, "%d %d:%d:%d", days, hours, minutes, seconds);
     timeSincePuck = String(buff);
-   //  Serial.println(buff);
+    //  Serial.println(buff);
     // char buff[100];
 
 
@@ -110,7 +124,10 @@ void loop() {
     TempK = (beta / log(Rout / Rinf));  // calc for temperature
     TempC = TempK - 273.15;
 
-    sprintf(buff, "Temp %f", TempC);
+    float phRead = (float)analogRead(PIN_A2);
+    float volt = (float)phRead * 3.3 / 1024;
+    float ph_act = 6 - ((1.65 - volt) / 0.07);
+    sprintf(buff, "PH ph_act %f v = %f", ph_act, volt);
     Serial.println(buff);
     tempVar = TempC;
   }

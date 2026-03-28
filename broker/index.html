@@ -1,0 +1,158 @@
+<html>
+
+  <head>
+    <script src="https://cdn.dashjs.org/v2.9.3/dash.all.min.js"></script>
+    <style>
+      caption {
+        font-size: 40px;
+      }
+
+      h1 {
+        color: deepskyblue;
+      }
+
+      th {
+        font-size: 30px;
+        color: deepskyblue;
+        width: 140px;
+      }
+
+      th:hover {
+        color: rgb(0, 47, 255);
+      }
+
+      .videods {
+        width: 960px;
+        height: 540px;
+        background: greenyellow;
+      }
+
+      .videovitec {
+        width: 1280px;
+        height: 720px;
+        background: lawngreen;
+      }
+
+      :-webkit-full-screen {
+        width: 100%;
+        top: 0;
+        z-index: -100;
+        background: none;
+      }
+
+      .small-player {
+        margin-left: 20px;
+        width: 128px;
+        height: 72px;
+        background: greenyellow;
+      }
+    </style>
+    <script>
+      var url;
+      var player;
+      var player1;
+      var player2;
+      var player3;
+      var player4;
+      var video;
+
+      function initPlayer(oPlayerName) {
+        var player1 = dashjs.MediaPlayer().create();
+        var v = document.getElementById(oPlayerName);
+        player1.initialize(v, null, true);
+        return player1;
+      }
+
+      function playMssStream(oPlayer, sStream, sName) {
+
+        if (sName != "-")
+          document.getElementById("idPlayerLabel").innerText = "http://212.112.183.157:8081/" + sStream + "/manifest.mpd";
+
+
+        oPlayer.attachSource("http://212.112.183.157:8081/" + sStream + "/manifest.mpd");
+        oPlayer.play()
+      }
+
+      function fCh1() {
+        var v = document.getElementById("idPlayer")
+        v.className = "videovitec"
+        playMssStream(player, "lab/eow", "EOW");
+        playMssStream(player1, "lab/eow", "-");
+      }
+      function fCh2() {
+        var v = document.getElementById("idPlayer")
+        v.className = "videods"
+        playMssStream(player, "lab/eon", "EON");
+        playMssStream(player2, "lab/eon", "-");
+      }
+      function fCh3() {
+        var v = document.getElementById("idPlayer")
+        v.className = "videods"
+        playMssStream(player, "lab/ir", "IR");
+        playMssStream(player3, "lab/ir", "-");
+      }
+      function fCh4() {
+        var v = document.getElementById("idPlayer")
+        v.className = "videods"
+        playMssStream(player, "lab/nikon", "Nikon");
+        playMssStream(player4, "lab/nikon", "-");
+      }
+
+    </script>
+  </head>
+
+  <body style="background-color:rgb(226, 238, 238);">
+
+    <table>
+      <caption>MSS 7000 LAB Streams</caption>
+      <thead>
+        <tr>
+          <th onclick="fCh1()">EOW</th>
+          <th onclick="fCh2()">EON</th>
+          <th onclick="fCh3()">IR</th>
+          <th onclick="fCh4()">Nikon</th>
+        <tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <video muted="muted" onclick="fCh1()" class=small-player id="idPlayer1"></video>
+          </td>
+          <td>
+            <video muted="muted" onclick="fCh2()" class=small-player id="idPlayer2"></video>
+          </td>
+          <td>
+            <video muted="muted" onclick="fCh3()" class=small-player id="idPlayer3"></video>
+          </td>
+          <td>
+            <video muted="muted" onclick="fCh4()" class=small-player id="idPlayer4"></video>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div>
+      <video id=idPlayer AutoPlay=false class=videods></video>
+    </div>
+
+    <script>
+      (function () {
+
+        player = initPlayer("idPlayer");
+        player1 = initPlayer("idPlayer1");
+        player2 = initPlayer("idPlayer2");
+        player3 = initPlayer("idPlayer3");
+        player4 = initPlayer("idPlayer4");
+        /*
+        playMssStream(player1, "lab/eow", "-");
+        playMssStream(player2, "lab/eon", "-");
+        playMssStream(player3, "lab/ir", "-");
+        playMssStream(player4, "lab/nikon", "-");
+        */
+
+      })();
+    </script>
+    <h1 id=idPlayerLabel>-</h1>
+  </body>
+
+</html>
