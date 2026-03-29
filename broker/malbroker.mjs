@@ -1,4 +1,4 @@
-
+import WebSocket from 'ws';
 
 
 import { WebSocketServer } from 'ws';
@@ -19,18 +19,16 @@ wss.on('connection', function connection(ws) {
 
     socketMalmatare.clients.forEach(function each(client) {
       if (client.readyState === WebSocket.OPEN) {
-        client.send(data);
+        console.log("send to client:" + data)
+        client.send(data.toString());
       }
     });
 
     console.log('received: %s', data);
   });
 
-  const o = {
-    cmd: "feed"
-  };
-
-  ws.send(JSON.stringify(car));
+  console.log('server connected');
+  ws.send('malmatare Register hos broker');
 });
 
 socketMalmatare.on('connection', function connection(ws) {
@@ -40,13 +38,14 @@ socketMalmatare.on('connection', function connection(ws) {
 
     wss.clients.forEach(function each(client) {
       if (client.readyState === WebSocket.OPEN) {
-        client.send(data);
+        console.log("send to server:" + data)
+        client.send(data.toString());
       }
     });
 
     console.log('received: %s', data);
   });
 
-  ws.send('connected');
+  ws.send('socketMalmatare');
+  console.log('client connected');
 });
-

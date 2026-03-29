@@ -7,17 +7,20 @@ server {
 
 	server_name mss7000.com 212.112.183.157;
 
+	listen 8443 ssl;
+	ssl_certificate /etc/letsencrypt/live/mss7000.com/fullchain.pem;
+	ssl_certificate_key /etc/letsencrypt/live/mss7000.com/privkey.pem;
+
+
 	listen 80 default_server;
 	listen [::]:80 default_server;
+	location /MALTV {
+		try_files $uri  /MALTV/faxmal.html =404;
+	}
+		
 	location / {
-		# First attempt to serve request as file, then
-		# as directory, then fall back to displaying a 404.
 		try_files $uri $uri/ =404;
 	}
-	# pass PHP scripts to FastCGI server
-	location /reverso/{
-		proxy_pass http://127.0.0.1:3000;
-	}	
 	location /registerMalmatare{
 		proxy_pass http://127.0.0.1:3001;
     		proxy_set_header Connection "upgrade";
@@ -55,22 +58,3 @@ server {
 
 }
 
-
-# Virtual Host configuration for example.com
-#
-# You can move that to a different file under sites-available/ and symlink that
-# to sites-enabled/ to enable it.
-#
-#server {
-#	listen 80;
-#	listen [::]:80;
-#
-#	server_name example.com;
-#
-#	root /var/www/example.com;
-#	index index.html;
-#
-#	location / {
-#		try_files $uri $uri/ =404;
-#	}
-#}
