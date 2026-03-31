@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html class=mapframe>
+
+<head>
+  <title>Maltest</title>
+  <script src="maltest.js"></script>
+  <style>
+    .met {
+      display: inline-block;
+      width: 100px;
+      font-family: 'Times New Roman', Times, serif;
+      font-size: x-large;
+    }
+  </style>
+</head>
+
+
+
+<body id="idMalmatare" onload="initMalmatare()">
+
+  <h2>Kopplar till malmatare </h2>
+
+  <div class=met>PH:</div>
+  <div class=met id="idMalresp"></div>
+  <div class=met>Temp</div>
+  <div class=met id="idMalresp2"></div>
+
+  <br>
+  <button type="button" onclick="sendutfodra()">Utfodra</button>
+  <button type="button" onclick="sendtemp()">Send temprature</button>
+
+</body>
+
+</html>
