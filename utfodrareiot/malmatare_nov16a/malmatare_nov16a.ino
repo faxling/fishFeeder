@@ -1,7 +1,6 @@
 
 #include "arduino_secrets.h"
 #include "Stepper.h"
-//#include "thingProperties.h"
 #include <ArduinoJson.h>
 #include <WiFiNINA.h>
 #include <WebSocketsClient.h>
@@ -20,7 +19,7 @@ float beta = 0.0;   // initial parameters [K]
 float Rinf = 0.0;   // initial parameters [ohm]
 float TempK = 0.0;  // variable output
 float TempC = 0.0;  // variable output
-
+float ph_act = 7;
 int last_sec = 0;
 float phRead = 0.0;  // variable output
 bool doFeed = false;
@@ -62,6 +61,14 @@ void onDoFeed() {
   digitalWrite(6, LOW);
 }
 
+void sendMalMetrics() {
+  JsonDocument doc;
+  doc["cmd"] = "malmatare";
+  doc["ph"] = ph_act;
+  doc["temp"] = TempC;
+  String pz = doc.as<String>();
+  webSocket.sendTXT(pz);
+}
 
 void webSocketEvent(WStype_t type, uint8_t* payload, size_t length) {
 
@@ -70,28 +77,29 @@ void webSocketEvent(WStype_t type, uint8_t* payload, size_t length) {
       Serial.println("[WSc] Disconnected!");
       break;
     case WStype_CONNECTED:
-      Serial.println("[WSc] Connected!");
-
-      // send message to server when Connected
-      webSocket.sendTXT("Connected");
+      {
+        Serial.println("[WSc] Connected!");
+        JsonDocument doc;
+        doc["cmd"] = "connected";
+        String pz = doc.as<String>();
+        webSocket.sendTXT(pz);
+        digitalWrite(5, HIGH);
+      }
       break;
     case WStype_TEXT:
-      Serial.print("[WSc] get text:");
+      Serial.print("[WSc]");
       Serial.println((char*)payload);
 
       if (strcmp((char*)payload, "utfodra") == 0) {
+        sendMalMetrics();
         onDoFeed();
       }
-
-
-      // send message to server
-      // webSocket.sendTXT("message here");
       break;
     case WStype_BIN:
-      // send data to server
-      // webSocket.sendBIN(payload, length);
       break;
     case WStype_ERROR:
+      digitalWrite(7, HIGH);
+      break;
     case WStype_FRAGMENT_TEXT_START:
     case WStype_FRAGMENT_BIN_START:
     case WStype_FRAGMENT:
@@ -105,22 +113,14 @@ void webSocketEvent(WStype_t type, uint8_t* payload, size_t length) {
 
 
 void setup() {
-
-  const char* json = "{\"sensor\":\"gps\",\"time\":1351824120,\"data\":[48.756080,2.302038]}";
-
-  JsonDocument doc;
-  deserializeJson(doc, json);
-
-  const char* sensor = doc["sensor"];
-  long time = doc["time"];
-  double latitude = doc["data"][0];
-  double longitude = doc["data"][1];
-
   Serial.println("Setup");
   // Initialize serial and wait for port to open:
   Serial.begin(9600);
   pinMode(PIN_A2, INPUT);
   pinMode(PIN_A1, INPUT);
+  pinMode(5, OUTPUT);  // Grön diod
+  pinMode(6, OUTPUT);  // Blå diod
+  pinMode(7, OUTPUT);  // Röd diod (
   Serial.println("Init");
   beta = (log(RT1 / RT2)) / ((1 / T2) - (1 / T1));
   Rinf = R0 * exp(-beta / T0);
@@ -128,15 +128,9 @@ void setup() {
   digitalWrite(6, HIGH);
   delay(1500);
 
-  // Defined in thingProperties.h
-  // initProperties();
-  pinMode(3, INPUT_PULLUP);  // tryckknapp framkörning till 'Startläge'
-  pinMode(2, INPUT_PULLUP);  // Nollställa timer
-  // "if digitalRead(4) == LOW" {någon har jordat pinne 4}
-  //  pinMode(8, INPUT_PULLUP);  // Nollställa timer
-  pinMode(5, OUTPUT);  // Grön diod
-  pinMode(6, OUTPUT);  // Blå diod
-  pinMode(7, OUTPUT);  // Röd diod (
+  pinMode(3, INPUT_PULLUP);
+  pinMode(2, INPUT_PULLUP);
+
   if (WiFi.status() == WL_NO_MODULE) {
     Serial.println("Communication with WiFi module failed!");
     // don't continue
@@ -154,7 +148,9 @@ void setup() {
     // wait 10 seconds for connection:
     delay(1000);
   }
-
+  digitalWrite(5, LOW);
+  digitalWrite(6, LOW);
+  digitalWrite(7, HIGH);
   IPAddress ip = WiFi.localIP();
   Serial.print(ip);
   Serial.println(" Connected to WiFi");
@@ -168,29 +164,12 @@ void setup() {
   // try ever 5000 again if connection has failed
   webSocket.setReconnectInterval(5000);
 
-  // print your board's IP address:
-
-  // Connect to Arduino IoT Cloud
-  //ArduinoCloud.begin(ArduinoIoTPreferredConnection);
-  /// attachInterrupt(digitalPinToInterrupt(3), yellowButton, CHANGE);
-
-  // setDebugMessageLevel(2);
-  // ArduinoCloud.printDebugInfo();
   s.setSpeed(1);
   Serial.println("Feed Start");
-  //ArduinoCloud.addCallback(ArduinoIoTCloudEvent::CONNECT, doThisOnConnect);
-  //ArduinoCloud.addCallback(ArduinoIoTCloudEvent::DISCONNECT, doThisOnDisconnect);
-}
 
-
-void onTempVarChange() {
-}
-
-void onFeedCountChange() {
 }
 
 void loop() {
-  // ArduinoCloud.update();
   if (digitalRead(3) == LOW) {
     s.step(1);
   }
@@ -201,57 +180,19 @@ void loop() {
   if ((input_seconds % 10) == 0 && input_seconds != last_sec) {
     last_sec = input_seconds;
     input_seconds -= nFeedSec;
-    float sensorValue = (float)analogRead(PIN_A1);
-    long days = input_seconds / cseconds_in_day;
-    long hours = (input_seconds % cseconds_in_day) / cseconds_in_hour;
-    long minutes = ((input_seconds % cseconds_in_day) % cseconds_in_hour) / cseconds_in_minute;
-    long seconds = (((input_seconds % cseconds_in_day) % cseconds_in_hour) % cseconds_in_minute) / cseconds;
+    float tempratureSensorValue = (float)analogRead(PIN_A1);
 
-    char buff[100];
-    sprintf(buff, "%d %d:%d:%d", days, hours, minutes, seconds);
-    // timeSincePuck = String(buff);
-    //  Serial.println(buff);
-    // char buff[100];
-
-
-
-    Vout = Vin * (sensorValue / (1024.0));  // calc for ntc
+    Vout = Vin * (tempratureSensorValue / (1024.0));  // calc for ntc
     Rout = (Rt * Vout / (Vin - Vout));
 
     TempK = (beta / log(Rout / Rinf));  // calc for temperature
-    TempC = TempK - 273.15;
+    TempC = TempK - 273.15 - 6;
 
     float phRead = (float)analogRead(PIN_A2);
     float volt = (float)phRead * 3.3 / 1024;
-    float ph_act = 6 - ((1.65 - volt) / 0.07);
+    ph_act = 6 - ((1.65 - volt) / 0.07);
     //  sprintf(buff, "PH ph_act %f v = %f", ph_act, volt);
-    JsonDocument doc;
-    doc["cmd"] = "malmatare";
-    doc["ph"] = ph_act;
-    doc["temp"] = TempC;
-    String pz = doc.as<String>();
-  
-    Serial.println(pz);
-    
-
-    webSocket.sendTXT(pz);
-
-
-    // Serial.println(buff);
-    // tempVar = TempC;
+    sendMalMetrics();
   }
   delay(10);
-}
-
-
-
-void doThisOnConnect() {
-  digitalWrite(5, HIGH);
-  digitalWrite(6, LOW);
-  digitalWrite(7, LOW);
-}
-
-
-void doThisOnDisconnect() {
-  digitalWrite(7, HIGH);
 }
